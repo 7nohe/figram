@@ -4,6 +4,9 @@
 
 # figram
 
+> [!WARNING]
+> **This project is no longer maintained.** The repository is archived and no further updates are planned.
+
 YAML-driven architecture diagrams for FigJam. Define your infrastructure as code and sync it live to FigJam.
 
 ## Features
