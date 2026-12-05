@@ -2,6 +2,18 @@ import type { DSLDocument, DSLEdge, DSLNode, ValidationError, ValidationResult }
 
 /** Matches #RGB or #RRGGBB format */
 const HEX_COLOR_REGEX = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
+const CONTAINER_STYLE_VALUES = new Set(["section", "frame"]);
+const VPC_KINDS = new Set([
+  "network.vpc",
+  "network.vnet",
+  "virtual_networks",
+  "virtual_networks_classic",
+]);
+const SUBNET_KINDS = new Set(["network.subnet", "subnet"]);
+
+function isContainerKind(kind: string): boolean {
+  return VPC_KINDS.has(kind) || SUBNET_KINDS.has(kind);
+}
 
 /**
  * Validates a DSL document
@@ -55,6 +67,21 @@ export function validate(doc: unknown): ValidationResult {
       // Kind check
       if (typeof node.kind !== "string") {
         errors.push({ path: `${path}.kind`, message: "kind is required" });
+      }
+
+      // Container style check
+      if (node.containerStyle !== undefined) {
+        if (typeof node.containerStyle !== "string" || !CONTAINER_STYLE_VALUES.has(node.containerStyle)) {
+          errors.push({
+            path: `${path}.containerStyle`,
+            message: "containerStyle must be 'section' or 'frame'",
+          });
+        } else if (typeof node.kind === "string" && !isContainerKind(node.kind)) {
+          errors.push({
+            path: `${path}.containerStyle`,
+            message: "containerStyle is only allowed for container nodes",
+          });
+        }
       }
 
       // Layout check (with auto-layout support)

@@ -6,12 +6,14 @@ import type { AnalysisResult, Issue, IssueRange } from "./types";
 const YAML_EXTENSIONS = [".yaml", ".yml"];
 const FIGRAM_FILE_PATTERNS = ["diagram.yaml", "diagram.yml", ".figram.yaml", ".figram.yml"];
 const FIGRAM_ICONS_PATTERNS = ["figram-icons.yaml", "figram-icons.yml"];
+const CONTAINER_STYLE_VALUES = new Set(["section", "frame"]);
 
 // Special kinds that render as sections (containers) without icons
 // These are valid kinds supported by the plugin but don't have icon entries
 const SECTION_KINDS = new Set([
   // VPC kinds
   "network.vpc",
+  "network.vnet",
   "virtual_networks",
   "virtual_networks_classic",
   // Subnet kinds
@@ -126,6 +128,7 @@ export function analyzeDocument(document: vscode.TextDocument): AnalysisResult {
         id?: string;
         provider?: string;
         kind?: string;
+        containerStyle?: string;
       }>) {
         if (node.id) {
           if (nodeIds.has(node.id)) {
@@ -161,6 +164,30 @@ export function analyzeDocument(document: vscode.TextDocument): AnalysisResult {
               severity: "warning",
               message: `Unknown kind '${node.kind}' for provider '${node.provider}'`,
               range: lineInfo,
+              source: "figram",
+            });
+          }
+        }
+
+        if (node.containerStyle !== undefined) {
+          const hasValidStyle =
+            typeof node.containerStyle === "string" && CONTAINER_STYLE_VALUES.has(node.containerStyle);
+          const range = hasValidStyle
+            ? findFieldLine(lines, node.id, "containerStyle", node.containerStyle)
+            : DEFAULT_RANGE;
+
+          if (!hasValidStyle) {
+            issues.push({
+              severity: "error",
+              message: "containerStyle must be 'section' or 'frame'",
+              range,
+              source: "figram",
+            });
+          } else if (node.kind && !SECTION_KINDS.has(node.kind)) {
+            issues.push({
+              severity: "warning",
+              message: "containerStyle is only allowed for container nodes",
+              range,
               source: "figram",
             });
           }

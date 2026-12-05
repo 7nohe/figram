@@ -82,7 +82,8 @@
       "  provider: ${2|aws,gcp,azure|}",
       "  kind: ${3|network.vpc,network.subnet,network.vnet|}",
       "  label: \"${4:Container Label}\"",
-      "  layout: { x: ${5:0}, y: ${6:0}, w: ${7:600}, h: ${8:400} }"
+      "  containerStyle: ${5|section,frame|}",
+      "  layout: { x: ${6:0}, y: ${7:0}, w: ${8:600}, h: ${9:400} }"
     ],
     "description": "Container/Section node with width and height"
   },

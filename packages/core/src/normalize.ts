@@ -26,6 +26,9 @@ const RESOURCE_LAYOUT = {
   COLS: 2, // Items per row
 } as const;
 
+// Header height reserved for frame-style containers
+const CONTAINER_HEADER_HEIGHT = 36;
+
 // Auto-layout constants for subnets within VPC
 const SUBNET_LAYOUT = {
   PADDING: 40, // Padding from VPC edge
@@ -35,9 +38,24 @@ const SUBNET_LAYOUT = {
   COLS: 3, // Subnets per row
 } as const;
 
-// Check if a node is a subnet
+const VPC_KINDS = new Set([
+  "network.vpc",
+  "network.vnet",
+  "virtual_networks",
+  "virtual_networks_classic",
+]);
+const SUBNET_KINDS = new Set(["network.subnet", "subnet"]);
+
 function isSubnet(kind: string): boolean {
-  return kind === "network.subnet";
+  return SUBNET_KINDS.has(kind);
+}
+
+function isContainer(kind: string): boolean {
+  return VPC_KINDS.has(kind) || SUBNET_KINDS.has(kind);
+}
+
+function normalizeContainerStyle(style: unknown): "section" | "frame" {
+  return style === "frame" ? "frame" : "section";
 }
 
 /**
@@ -54,6 +72,17 @@ export function normalize(dsl: DSLDocument): IRDocument {
   // Separate counters for subnets vs resources
   const subnetCounts = new Map<string, number>();
   const resourceCounts = new Map<string, number>();
+  const containerStyles = new Map<string, "section" | "frame">();
+
+  for (const node of dsl.nodes) {
+    if (!isContainer(node.kind)) continue;
+    containerStyles.set(node.id, normalizeContainerStyle(node.containerStyle));
+  }
+
+  function getHeaderOffset(parentId: string | null | undefined): number {
+    if (!parentId) return 0;
+    return containerStyles.get(parentId) === "frame" ? CONTAINER_HEADER_HEIGHT : 0;
+  }
 
   // Normalize nodes
   for (const node of dsl.nodes) {
@@ -68,6 +97,7 @@ export function normalize(dsl: DSLDocument): IRDocument {
 
     // Auto-layout applies when: has parent AND both x/y are undefined
     if (node.parent && x === undefined && y === undefined) {
+      const headerOffset = getHeaderOffset(node.parent);
       if (isSubnet(node.kind)) {
         // Subnet auto-layout within VPC
         const subnetIndex = subnetCounts.get(node.parent) ?? 0;
@@ -77,7 +107,10 @@ export function normalize(dsl: DSLDocument): IRDocument {
         const row = Math.floor(subnetIndex / SUBNET_LAYOUT.COLS);
 
         x = SUBNET_LAYOUT.PADDING + col * (SUBNET_LAYOUT.DEFAULT_WIDTH + SUBNET_LAYOUT.GAP);
-        y = SUBNET_LAYOUT.PADDING + row * (SUBNET_LAYOUT.DEFAULT_HEIGHT + SUBNET_LAYOUT.GAP);
+        y =
+          SUBNET_LAYOUT.PADDING +
+          headerOffset +
+          row * (SUBNET_LAYOUT.DEFAULT_HEIGHT + SUBNET_LAYOUT.GAP);
 
         // Set default size for subnets if not specified
         if (w === undefined) w = SUBNET_LAYOUT.DEFAULT_WIDTH;
@@ -91,7 +124,10 @@ export function normalize(dsl: DSLDocument): IRDocument {
         const row = Math.floor(resourceIndex / RESOURCE_LAYOUT.COLS);
 
         x = RESOURCE_LAYOUT.PADDING + col * (RESOURCE_LAYOUT.ITEM_WIDTH + RESOURCE_LAYOUT.PADDING);
-        y = RESOURCE_LAYOUT.PADDING + row * (RESOURCE_LAYOUT.ITEM_HEIGHT + RESOURCE_LAYOUT.PADDING);
+        y =
+          RESOURCE_LAYOUT.PADDING +
+          headerOffset +
+          row * (RESOURCE_LAYOUT.ITEM_HEIGHT + RESOURCE_LAYOUT.PADDING);
       }
     }
 
@@ -107,6 +143,9 @@ export function normalize(dsl: DSLDocument): IRDocument {
       kind: node.kind,
       label: node.label ?? node.id,
       parent: node.parent ?? null,
+      containerStyle: isContainer(node.kind)
+        ? normalizeContainerStyle(node.containerStyle)
+        : null,
       layout: {
         x,
         y,

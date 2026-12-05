@@ -13,6 +13,7 @@ function makeBaseDoc(): IRDocument {
     kind: "test.kind",
     label: "Node 1",
     parent: null,
+    containerStyle: null,
     layout: { x: 0, y: 0, w: null, h: null },
   };
 

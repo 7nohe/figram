@@ -50,6 +50,7 @@ edges:
 | `kind` | string | はい | リソースタイプ（例: `network.vpc`, `compute.lb.alb`） |
 | `label` | string | いいえ | 表示ラベル（デフォルトは`id`） |
 | `parent` | string | いいえ | ネスト用の親ノードID |
+| `containerStyle` | string | いいえ | コンテナ描画スタイル: `section`（デフォルト）または`frame` |
 | `layout` | object | はい | 位置とサイズ |
 
 ### レイアウトプロパティ
@@ -65,6 +66,21 @@ edges:
 *`layout`、`layout.x`、`layout.y`は**トップレベルノードでは必須**ですが、**子ノード**（`parent`を持つノード）では**省略可能**です。[オートレイアウト](#オートレイアウト)を参照。
 
 **`w`と`h`はコンテナノード（VPC、Subnetなど）では任意。省略時はデフォルトが適用されます。
+
+### コンテナスタイル
+
+`containerStyle`はコンテナノード（VPC/Subnet）のみで有効です。  
+`frame`を指定すると、ヘッダー（アイコン＋ラベル）付きのフレームとして描画されます。  
+`frame`コンテナ内のオートレイアウトは、ヘッダー分の上余白が加算されます。
+
+```yaml
+- id: vpc
+  provider: aws
+  kind: network.vpc
+  label: "VPC 10.0.0.0/16"
+  containerStyle: frame
+  layout: { x: 0, y: 0, w: 800, h: 500 }
+```
 
 ### オートレイアウト
 

@@ -22,6 +22,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -43,6 +44,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -65,6 +67,7 @@ describe("diff", () => {
           kind: "x",
           label: "Parent",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
         child: {
@@ -73,6 +76,7 @@ describe("diff", () => {
           kind: "x",
           label: "Child",
           parent: "parent",
+          containerStyle: null,
           layout: { x: 10, y: 10, w: null, h: null },
         },
       },
@@ -96,6 +100,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -109,6 +114,7 @@ describe("diff", () => {
           kind: "x",
           label: "Updated A",
           parent: null,
+          containerStyle: null,
           layout: { x: 10, y: 10, w: null, h: null },
         },
       },
@@ -118,6 +124,37 @@ describe("diff", () => {
 
     expect(ops).toHaveLength(1);
     expect(ops[0]).toEqual({ op: "upsertNode", node: next.nodes.a });
+  });
+
+  it("should detect containerStyle changes", () => {
+    const prev = {
+      ...baseIR,
+      nodes: {
+        vpc: {
+          id: "vpc",
+          provider: "aws",
+          kind: "network.vpc",
+          label: "VPC",
+          parent: null,
+          containerStyle: "section",
+          layout: { x: 0, y: 0, w: 800, h: 600 },
+        },
+      },
+    };
+    const next = {
+      ...baseIR,
+      nodes: {
+        vpc: {
+          ...prev.nodes.vpc,
+          containerStyle: "frame",
+        },
+      },
+    };
+
+    const ops = diff(prev, next);
+
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toEqual({ op: "upsertNode", node: next.nodes.vpc });
   });
 
   it("should detect modified edges", () => {
@@ -130,6 +167,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
         b: {
@@ -138,6 +176,7 @@ describe("diff", () => {
           kind: "x",
           label: "B",
           parent: null,
+          containerStyle: null,
           layout: { x: 10, y: 10, w: null, h: null },
         },
       },
@@ -169,6 +208,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -200,6 +240,7 @@ describe("diff", () => {
           kind: "x",
           label: "Old",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -217,6 +258,7 @@ describe("diff", () => {
           kind: "x",
           label: "New",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -245,6 +287,7 @@ describe("diff", () => {
           kind: "x",
           label: "Child",
           parent: "parent",
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
         parent: {
@@ -253,6 +296,7 @@ describe("diff", () => {
           kind: "x",
           label: "Parent",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -276,6 +320,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },
@@ -296,6 +341,7 @@ describe("diff", () => {
           kind: "x",
           label: "A",
           parent: null,
+          containerStyle: null,
           layout: { x: 0, y: 0, w: null, h: null },
         },
       },

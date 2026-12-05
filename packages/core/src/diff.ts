@@ -98,6 +98,7 @@ function nodesEqual(a: IRNode, b: IRNode): boolean {
     a.kind === b.kind &&
     a.label === b.label &&
     a.parent === b.parent &&
+    a.containerStyle === b.containerStyle &&
     a.layout.x === b.layout.x &&
     a.layout.y === b.layout.y &&
     a.layout.w === b.layout.w &&

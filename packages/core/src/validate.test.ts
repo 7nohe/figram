@@ -18,6 +18,63 @@ describe("validate", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("should accept containerStyle on container nodes", () => {
+    const result = validate({
+      version: 1,
+      docId: "test",
+      nodes: [
+        {
+          id: "vpc",
+          provider: "aws",
+          kind: "network.vpc",
+          containerStyle: "frame",
+          layout: { x: 0, y: 0, w: 100, h: 100 },
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("should reject invalid containerStyle values", () => {
+    const result = validate({
+      version: 1,
+      docId: "test",
+      nodes: [
+        {
+          id: "vpc",
+          provider: "aws",
+          kind: "network.vpc",
+          containerStyle: "box",
+          layout: { x: 0, y: 0, w: 100, h: 100 },
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === "nodes[0].containerStyle")).toBe(true);
+    }
+  });
+
+  it("should reject containerStyle on non-container nodes", () => {
+    const result = validate({
+      version: 1,
+      docId: "test",
+      nodes: [
+        {
+          id: "ec2",
+          provider: "aws",
+          kind: "compute.ec2",
+          containerStyle: "frame",
+          layout: { x: 0, y: 0 },
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === "nodes[0].containerStyle")).toBe(true);
+    }
+  });
+
   it("should reject document without docId", () => {
     const result = validate({
       version: 1,

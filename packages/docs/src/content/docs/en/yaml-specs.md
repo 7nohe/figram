@@ -50,6 +50,7 @@ Nodes represent resources in your architecture diagram.
 | `kind` | string | Yes | Resource type (e.g., `network.vpc`, `compute.lb.alb`) |
 | `label` | string | No | Display label (defaults to `id`) |
 | `parent` | string | No | Parent node id for nesting |
+| `containerStyle` | string | No | Container render style: `section` (default) or `frame` |
 | `layout` | object | Yes | Position and size |
 
 ### Layout Properties
@@ -65,6 +66,21 @@ Nodes represent resources in your architecture diagram.
 *`layout`, `layout.x`, and `layout.y` are **required for top-level nodes** but **optional for child nodes** (nodes with `parent`). See [Auto-Layout](#auto-layout).
 
 **`w` and `h` are optional for container nodes (VPC, Subnet, etc.). Defaults are applied when omitted.
+
+### Container Style
+
+`containerStyle` is only valid for container nodes (VPC/Subnet).  
+When set to `frame`, the container is rendered as a frame with a header (icon + label).  
+Auto-layout inside `frame` containers adds top padding for the header.
+
+```yaml
+- id: vpc
+  provider: aws
+  kind: network.vpc
+  label: "VPC 10.0.0.0/16"
+  containerStyle: frame
+  layout: { x: 0, y: 0, w: 800, h: 500 }
+```
 
 ### Auto-Layout
 

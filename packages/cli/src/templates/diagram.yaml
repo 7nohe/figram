@@ -8,6 +8,7 @@ nodes:
     provider: aws
     kind: network.vpc
     label: "VPC 10.0.0.0/16"
+    # containerStyle: frame
     layout: { x: 0, y: 0, w: 800, h: 500 }
 
   # Public Subnet (nested container)

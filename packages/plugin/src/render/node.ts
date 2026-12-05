@@ -10,7 +10,7 @@ import {
   nodeIndex,
   receivedIcons,
 } from "../state";
-import { ensureTextFont, getOrCreateNode, loadMediumFont } from "./utils";
+import { createIndexedNode, ensureTextFont, getOrCreateNode, loadMediumFont } from "./utils";
 
 // =============================================================================
 // Constants
@@ -25,11 +25,41 @@ const CUSTOM_ICON_FONT_SIZE = 11;
 const BUILTIN_ICON_SIZE = 80;
 const PLAIN_NODE_FONT_SIZE = 12;
 
+const CONTAINER_HEADER_HEIGHT = 36;
+const CONTAINER_HEADER_PADDING_X = 12;
+const CONTAINER_HEADER_ICON_SIZE = 20;
+const CONTAINER_HEADER_GAP = 8;
+const CONTAINER_HEADER_FONT_SIZE = 14;
+const CONTAINER_HEADER_ICON_NAME = "__container_icon__";
+const CONTAINER_HEADER_LABEL_NAME = "__container_label__";
+
 // VPC/VNet kinds that should render as sections
-const VPC_KINDS = new Set(["network.vpc", "virtual_networks", "virtual_networks_classic"]);
+const VPC_KINDS = new Set([
+  "network.vpc",
+  "network.vnet",
+  "virtual_networks",
+  "virtual_networks_classic",
+]);
 
 // Subnet kinds that should render as sections
 const SUBNET_KINDS = new Set(["network.subnet", "subnet"]);
+
+const HEADER_ICON_KIND_ALIASES: Record<string, Record<string, string>> = {
+  aws: {
+    "network.subnet": "network.vpc",
+  },
+  gcp: {
+    "network.subnet": "network.vpc",
+  },
+  azure: {
+    "network.vnet": "networking.virtual_networks",
+    "network.subnet": "networking.subnet",
+  },
+};
+
+function isContainerHeaderNode(node: SceneNode): boolean {
+  return node.name === CONTAINER_HEADER_ICON_NAME || node.name === CONTAINER_HEADER_LABEL_NAME;
+}
 
 // =============================================================================
 // Icon Resolution
@@ -156,6 +186,75 @@ export function getNodeStyle(kind: string): NodeStyle {
 // Node Type Renderers
 // =============================================================================
 
+function getOrCreateContainerNode<T extends SceneNode & ChildrenMixin>(
+  id: string,
+  existing: SceneNode | undefined,
+  isExpected: (node: SceneNode) => node is T,
+  create: () => T,
+): T {
+  if (existing && isExpected(existing)) {
+    return existing;
+  }
+
+  const existingChildren =
+    existing && "children" in existing
+      ? existing.children.filter((child) => !isContainerHeaderNode(child))
+      : [];
+
+  const existingBounds =
+    existing && "width" in existing
+      ? { x: existing.x, y: existing.y, w: existing.width, h: existing.height }
+      : null;
+
+  const node = createIndexedNode(id, create);
+
+  if (existingBounds && "resizeWithoutConstraints" in node) {
+    node.resizeWithoutConstraints(existingBounds.w, existingBounds.h);
+    node.x = existingBounds.x;
+    node.y = existingBounds.y;
+  }
+
+  if (existingChildren.length > 0) {
+    for (const child of existingChildren) {
+      node.appendChild(child);
+    }
+  }
+
+  if (existing) {
+    existing.remove();
+  }
+
+  return node;
+}
+
+type HeaderIconSource =
+  | { type: "image"; hash: string }
+  | { type: "component"; component: ComponentNode };
+
+async function resolveHeaderIcon(
+  provider: string,
+  kind: string,
+): Promise<HeaderIconSource | null> {
+  const iconHash = await getIconImageHash(provider, kind);
+  if (iconHash) return { type: "image", hash: iconHash };
+
+  const componentKey = getComponentKey(provider, kind);
+  const component = componentKey ? await getOrImportComponent(componentKey) : null;
+  if (component) return { type: "component", component };
+
+  const aliasKind = HEADER_ICON_KIND_ALIASES[provider]?.[kind];
+  if (!aliasKind) return null;
+
+  const aliasHash = await getIconImageHash(provider, aliasKind);
+  if (aliasHash) return { type: "image", hash: aliasHash };
+
+  const aliasComponentKey = getComponentKey(provider, aliasKind);
+  const aliasComponent = aliasComponentKey ? await getOrImportComponent(aliasComponentKey) : null;
+  if (aliasComponent) return { type: "component", component: aliasComponent };
+
+  return null;
+}
+
 /** Render a section node (VPC/Subnet) */
 function renderSectionNode(
   irNode: IRNode,
@@ -163,7 +262,7 @@ function renderSectionNode(
   w: number,
   h: number,
 ): SectionNode {
-  const section = getOrCreateNode(
+  const section = getOrCreateContainerNode(
     irNode.id,
     existing,
     (node): node is SectionNode => node.type === "SECTION",
@@ -174,6 +273,107 @@ function renderSectionNode(
   section.resizeWithoutConstraints(w, h);
 
   return section;
+}
+
+/** Render a frame container node (VPC/Subnet) */
+async function renderContainerFrameNode(
+  irNode: IRNode,
+  existing: SceneNode | undefined,
+  style: NodeStyle,
+  w: number,
+  h: number,
+): Promise<FrameNode> {
+  const frame = getOrCreateContainerNode(
+    irNode.id,
+    existing,
+    (node): node is FrameNode => node.type === "FRAME",
+    () => figma.createFrame(),
+  );
+
+  frame.name = irNode.label;
+  frame.resizeWithoutConstraints(w, h);
+  frame.fills = [{ type: "SOLID", color: style.fill }];
+  frame.strokes = [{ type: "SOLID", color: style.stroke }];
+  frame.strokeWeight = style.strokeWeight;
+  frame.clipsContent = false;
+
+  const iconSource = await resolveHeaderIcon(irNode.provider, irNode.kind);
+  const existingIconNode = frame.findChild((n) => n.name === CONTAINER_HEADER_ICON_NAME) as
+    | SceneNode
+    | null;
+  let hasIcon = false;
+
+  if (iconSource?.type === "image") {
+    if (existingIconNode && existingIconNode.type !== "RECTANGLE") {
+      existingIconNode.remove();
+    }
+    let iconRect = frame.findChild((n) => n.name === CONTAINER_HEADER_ICON_NAME) as
+      | RectangleNode
+      | null;
+    if (!iconRect) {
+      iconRect = figma.createRectangle();
+      iconRect.name = CONTAINER_HEADER_ICON_NAME;
+      frame.appendChild(iconRect);
+    }
+    iconRect.resize(CONTAINER_HEADER_ICON_SIZE, CONTAINER_HEADER_ICON_SIZE);
+    iconRect.x = 0;
+    iconRect.y = 0;
+    iconRect.fills = [{ type: "IMAGE", imageHash: iconSource.hash, scaleMode: "FIT" }];
+    iconRect.strokes = [];
+    hasIcon = true;
+  } else if (iconSource?.type === "component") {
+    if (existingIconNode && existingIconNode.type !== "INSTANCE") {
+      existingIconNode.remove();
+    }
+    let iconInstance = frame.findChild((n) => n.name === CONTAINER_HEADER_ICON_NAME) as
+      | InstanceNode
+      | null;
+    if (!iconInstance) {
+      iconInstance = iconSource.component.createInstance();
+      iconInstance.name = CONTAINER_HEADER_ICON_NAME;
+      frame.appendChild(iconInstance);
+    }
+
+    const scale = CONTAINER_HEADER_ICON_SIZE / Math.max(iconInstance.width, iconInstance.height);
+    iconInstance.resize(iconInstance.width * scale, iconInstance.height * scale);
+    iconInstance.x = 0;
+    iconInstance.y = 0;
+
+    const textNodes = iconInstance.findAll((n) => n.type === "TEXT") as TextNode[];
+    for (const textNode of textNodes) {
+      try {
+        await ensureTextFont(textNode);
+        textNode.characters = "";
+      } catch (e) {
+        console.warn("Could not update text in component:", e);
+      }
+    }
+
+    hasIcon = true;
+  } else if (existingIconNode) {
+    existingIconNode.remove();
+  }
+
+  let labelText = frame.findChild((n) => n.name === CONTAINER_HEADER_LABEL_NAME) as
+    | TextNode
+    | null;
+  if (!labelText) {
+    labelText = figma.createText();
+    labelText.name = CONTAINER_HEADER_LABEL_NAME;
+    frame.appendChild(labelText);
+  }
+
+  await loadMediumFont();
+  labelText.characters = irNode.label;
+  labelText.fontSize = CONTAINER_HEADER_FONT_SIZE;
+  labelText.x = hasIcon
+    ? CONTAINER_HEADER_ICON_SIZE + CONTAINER_HEADER_GAP
+    : CONTAINER_HEADER_PADDING_X;
+  labelText.y = hasIcon
+    ? Math.round((CONTAINER_HEADER_ICON_SIZE - labelText.height) / 2)
+    : Math.round((CONTAINER_HEADER_HEIGHT - labelText.height) / 2);
+
+  return frame;
 }
 
 /** Render a FigJam component instance node */
@@ -360,8 +560,12 @@ export async function renderNode(irNode: IRNode): Promise<SceneNode> {
   let node: SceneNode;
 
   if (style.isSection) {
-    // Section nodes (VPC/Subnet)
-    node = renderSectionNode(irNode, existing, w, h);
+    // Container nodes (VPC/Subnet)
+    const containerStyle = irNode.containerStyle ?? "section";
+    node =
+      containerStyle === "frame"
+        ? await renderContainerFrameNode(irNode, existing, style, w, h)
+        : renderSectionNode(irNode, existing, w, h);
   } else {
     // Resource nodes - determine render strategy
     const hasCustomIcon = getReceivedIcon(irNode.provider, irNode.kind) !== null;

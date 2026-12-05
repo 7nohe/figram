@@ -17,6 +17,7 @@ export interface DSLNode {
   kind: string;
   label?: string;
   parent?: string;
+  containerStyle?: "section" | "frame";
   layout?: DSLLayout; // Optional for child nodes (auto-layout)
 }
 
@@ -53,6 +54,7 @@ export interface IRNode {
   kind: string;
   label: string;
   parent: string | null;
+  containerStyle: "section" | "frame" | null;
   layout: {
     x: number;
     y: number;

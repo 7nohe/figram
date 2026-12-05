@@ -1,0 +1,39 @@
+version: 1
+docId: "container-style"
+title: "Container Style (Frame)"
+
+nodes:
+  - id: vpc
+    provider: aws
+    kind: network.vpc
+    label: "VPC 10.0.0.0/16"
+    containerStyle: frame
+    layout: { x: 0, y: 0, w: 900, h: 600 }
+
+  - id: subnet_public
+    provider: aws
+    kind: network.subnet
+    label: "Public Subnet"
+    containerStyle: frame
+    parent: vpc
+    layout: { w: 360, h: 450 }
+
+  - id: subnet_private
+    provider: aws
+    kind: network.subnet
+    label: "Private Subnet"
+    containerStyle: frame
+    parent: vpc
+    layout: { w: 360, h: 450 }
+
+  - id: alb
+    provider: aws
+    kind: compute.lb.alb
+    label: "ALB"
+    parent: subnet_public
+
+  - id: ecs
+    provider: aws
+    kind: compute.container.ecs_service
+    label: "ECS Service"
+    parent: subnet_private

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { normalize } from "./normalize";
 import type { DSLDocument } from "./types";
 
+const CONTAINER_HEADER_HEIGHT = 36;
+
 describe("normalize", () => {
   it("should convert nodes array to record", () => {
     const dsl: DSLDocument = {
@@ -59,6 +61,45 @@ describe("normalize", () => {
     expect(ir.nodes.vpc.label).toBe("VPC");
     expect(ir.nodes.vpc.layout.w).toBe(100);
     expect(ir.nodes.vpc.layout.h).toBe(100);
+  });
+
+  it("should default containerStyle for container nodes", () => {
+    const dsl: DSLDocument = {
+      version: 1,
+      docId: "test",
+      nodes: [
+        {
+          id: "vpc",
+          provider: "aws",
+          kind: "network.vpc",
+          layout: { x: 0, y: 0, w: 100, h: 100 },
+        },
+      ],
+    };
+
+    const ir = normalize(dsl);
+
+    expect(ir.nodes.vpc.containerStyle).toBe("section");
+  });
+
+  it("should ignore containerStyle on non-container nodes", () => {
+    const dsl: DSLDocument = {
+      version: 1,
+      docId: "test",
+      nodes: [
+        {
+          id: "ec2",
+          provider: "aws",
+          kind: "compute.ec2",
+          containerStyle: "frame",
+          layout: { x: 0, y: 0 },
+        },
+      ],
+    };
+
+    const ir = normalize(dsl);
+
+    expect(ir.nodes.ec2.containerStyle).toBeNull();
   });
 
   it("should normalize edges", () => {
@@ -172,6 +213,46 @@ describe("normalize", () => {
       const ir = normalize(dsl);
       expect(ir.nodes.ec2.layout.x).toBe(50); // PADDING
       expect(ir.nodes.ec2.layout.y).toBe(50); // PADDING
+    });
+
+    it("should offset auto-layout for frame-style containers", () => {
+      const dsl: DSLDocument = {
+        version: 1,
+        docId: "test",
+        nodes: [
+          {
+            id: "vpc",
+            provider: "aws",
+            kind: "network.vpc",
+            containerStyle: "frame",
+            layout: { x: 0, y: 0, w: 800, h: 600 },
+          },
+          { id: "ec2", provider: "aws", kind: "compute.ec2", parent: "vpc" },
+        ],
+      };
+      const ir = normalize(dsl);
+      expect(ir.nodes.ec2.layout.x).toBe(50);
+      expect(ir.nodes.ec2.layout.y).toBe(50 + CONTAINER_HEADER_HEIGHT);
+    });
+
+    it("should offset subnet auto-layout for frame-style parents", () => {
+      const dsl: DSLDocument = {
+        version: 1,
+        docId: "test",
+        nodes: [
+          {
+            id: "vpc",
+            provider: "aws",
+            kind: "network.vpc",
+            containerStyle: "frame",
+            layout: { x: 0, y: 0, w: 800, h: 600 },
+          },
+          { id: "subnet", provider: "aws", kind: "network.subnet", parent: "vpc" },
+        ],
+      };
+      const ir = normalize(dsl);
+      expect(ir.nodes.subnet.layout.x).toBe(40);
+      expect(ir.nodes.subnet.layout.y).toBe(40 + CONTAINER_HEADER_HEIGHT);
     });
 
     it("should auto-position multiple children in grid pattern", () => {
